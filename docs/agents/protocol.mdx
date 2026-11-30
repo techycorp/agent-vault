@@ -99,7 +99,7 @@ The agent writes this line unchanged. No URL rewriting. No `Authorization` heade
 | `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, `DENO_CERT` | Point standard HTTP libraries at the Agent Vault root CA so the re-signed upstream TLS certificates validate |
 
 <Tip>
-The MITM listener accepts both `CONNECT host:port` (HTTPS upstreams) and absolute-form forward-proxy requests (`POST http://host/path HTTP/1.1`) on the same port. Plain-HTTP upstreams are intercepted and audited just like HTTPS upstreams, but a credential never leaves the machine in cleartext: a plain request the service would add a credential to is sent as HTTPS on port 443 when it was for port 80 (the response carries `X-Agent-Vault-Upgraded: https`), kept plain only to loopback, and refused with 403 `plain_http_credential_refused` for any other port.
+The MITM listener accepts both `CONNECT host:port` (HTTPS upstreams) and absolute-form forward-proxy requests (`POST http://host/path HTTP/1.1`) on the same port. Plain-HTTP upstreams are intercepted and audited just like HTTPS upstreams, but a credential never leaves the machine in cleartext: a plain request the service would add a credential to is sent as HTTPS on port 443 when it was for port 80 (the response carries `X-Agent-Vault-Upgraded: https`), kept plain only to loopback, and refused with 403 `plain_http_credential_refused` for any other port. A destination's own 407 is answered as 502 `upstream_proxy_auth`, so a client never mistakes it for Agent Vault refusing its session.
 </Tip>
 
 ## Propose changes

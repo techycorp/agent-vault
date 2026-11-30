@@ -392,6 +392,23 @@ func (p *Proxy) forwardRequest(
 
 	defer func() { _ = resp.Body.Close() }()
 
+	// 407 is the proxy asking for its own credentials, so only Agent Vault
+	// may answer it. A destination's 407 goes on as a 502 saying so:
+	// passed through, a client would take it for Agent Vault refusing its
+	// session (Crate drops a session it sees refused and logs in again).
+	if resp.StatusCode == http.StatusProxyAuthRequired {
+		p.logger.Warn("upstream answered 407; sent on as 502",
+			slog.String("vault_name", scope.VaultName),
+			slog.String("target", target),
+			slog.String("path", r.URL.Path),
+		)
+		brokercore.WriteProxyError(w, http.StatusBadGateway, "upstream_proxy_auth",
+			fmt.Sprintf("The destination %s answered 407 (proxy authentication required). "+
+				"Only Agent Vault, the proxy, may ask for proxy authentication, so it passes this on as 502.", target))
+		emit(http.StatusBadGateway, "upstream_proxy_auth")
+		return
+	}
+
 	if p.maxResponseBytes > 0 && resp.ContentLength > 0 && resp.ContentLength > p.maxResponseBytes {
 		_ = resp.Body.Close()
 		p.logger.Warn("response body exceeds limit",

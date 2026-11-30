@@ -333,3 +333,54 @@ func TestMITMForwardLeavesAPlainRequestWithNoCredentialAlone(t *testing.T) {
 		t.Errorf("a request with no credential was upgraded or refused")
 	}
 }
+
+// TestMITMForwardAnswersADestinations407As502: a 407 from the destination
+// never reaches the client as a 407 (a client would take it for Agent
+// Vault refusing its session); it gets a 502 naming the destination, and
+// the proxy logs it. Control: the same destination's 200 goes through.
+func TestMITMForwardAnswersADestinations407As502(t *testing.T) {
+	status := http.StatusProxyAuthRequired
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Proxy-Authenticate", `Basic realm="not-agent-vault"`)
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, "from the destination")
+	}))
+	defer upstream.Close()
+	d := &dialer{routes: map[string]string{"open.example.com:8080": upstream.Listener.Addr().String()}}
+	client, _, logs := plainProxy(t, lookupOf(nil), d.dial)
+
+	resp, err := client.Get("http://open.example.com:8080/")
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	var body struct{ Error, Message string }
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadGateway || body.Error != "upstream_proxy_auth" {
+		t.Fatalf("status %d error %q, want 502 upstream_proxy_auth", resp.StatusCode, body.Error)
+	}
+	if resp.Header.Get("Proxy-Authenticate") != "" {
+		t.Errorf("the destination's Proxy-Authenticate reached the client")
+	}
+	if !strings.Contains(body.Message, "open.example.com:8080 answered 407") {
+		t.Errorf("message %q doesn't name the destination", body.Message)
+	}
+	log := logs.String()
+	for _, want := range []string{"upstream answered 407; sent on as 502", "target=open.example.com:8080", "vault_name=default"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("log lacks %q:\n%s", want, log)
+		}
+	}
+
+	status = http.StatusOK
+	ok, err := client.Get("http://open.example.com:8080/")
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	ok.Body.Close()
+	if ok.StatusCode != http.StatusOK {
+		t.Fatalf("control: status %d, want 200", ok.StatusCode)
+	}
+}
