@@ -58,6 +58,7 @@ type Proxy struct {
 	logSink          requestlog.Sink     // never nil (Nop default); shared with the HTTP server
 	maxResponseBytes int64               // 0 = unlimited
 	maxRequestBytes  int64
+	lookup           lookupFunc // resolves a plain-HTTP target's name (plain.go)
 }
 
 // Options carries the dependencies a Proxy needs. BaseURL is the
@@ -112,6 +113,7 @@ func New(addr string, opts Options) *Proxy {
 		logSink:          sink,
 		maxResponseBytes: opts.MaxResponseBytes, // 0 = unlimited
 		maxRequestBytes:  maxReq,
+		lookup:           defaultLookup,
 	}
 
 	p.httpServer = &http.Server{

@@ -260,6 +260,24 @@ func (p *Proxy) forwardRequest(
 		return
 	}
 
+	// The Host header's authority: the request's, or https's once upgraded.
+	authority := target
+	if !useTLSUpstream {
+		route := p.routePlainHTTP(r.Context(), host, port, inject, scope)
+		if route.refused {
+			writePlainRefusal(w, event.MatchedService, target)
+			emit(http.StatusForbidden, PlainHTTPRefused)
+			return
+		}
+		scheme = route.scheme
+		outURL.Scheme = route.scheme
+		outURL.Host = route.dial
+		if route.upgraded {
+			authority = route.dial
+			w.Header().Set(UpgradedHeader, "https")
+		}
+	}
+
 	var body io.ReadCloser
 	var contentLength int64
 
@@ -286,7 +304,7 @@ func (p *Proxy) forwardRequest(
 		emit(http.StatusBadGateway, "internal")
 		return
 	}
-	outReq.Host = hostHeaderForScheme(scheme, target)
+	outReq.Host = hostHeaderForScheme(scheme, authority)
 	outReq.ContentLength = contentLength
 
 	wsUpgrade := isWebSocketUpgrade(r)

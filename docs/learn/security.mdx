@@ -125,6 +125,8 @@ This means:
 
 The MITM listener that backs `HTTPS_PROXY` and `HTTP_PROXY` is a plain HTTP forward proxy. The `Proxy-Authorization` header carrying the session token travels in cleartext between agent and broker. Deploy Agent Vault on a trusted or private network (localhost, VPN, private subnet). CONNECT tunnels to upstream HTTPS destinations are end-to-end encrypted inside the proxy connection.
 
+A stored credential never leaves the machine in cleartext. A plain `http://` request that a service would add a credential to stays plain HTTP only when its target is loopback (an IP literal, or a name that resolves only to loopback, dialed at that address). To port 80 it is sent to the host's port 443 over TLS, and the response carries `X-Agent-Vault-Upgraded: https`. To any other port it is refused with 403 `plain_http_credential_refused`, saying why. Every upgrade and refusal is logged at warn level with the vault, service and target. Requests that carry no credential are forwarded as asked.
+
 - **Root CA private key** is encrypted at rest with the DEK (same key that wraps credentials). See [Encryption at rest](#encryption-at-rest).
 - **DNS rebinding protection** and **[netguard](#network-security)** — every outbound connection is resolved and validated against the IP blocklist before Agent Vault dials the upstream.
 - **Rate limiting** is enforced per `(actor, vault)` budget.

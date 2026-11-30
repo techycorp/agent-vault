@@ -186,6 +186,7 @@ WSS and WS connections also go through the proxy with credential injection — i
 - 401: invalid or expired token
 - 403 with `proposal_hint`: host not allowed — create a proposal
 - 403 `service_disabled`: host is configured but disabled by operator — tell the user
+- 403 `plain_http_credential_refused`: you called `http://` on a port other than 80 for a host whose credential Agent Vault adds — call the `https://` URL instead (a plain call to port 80 is sent as HTTPS for you; its response has `X-Agent-Vault-Upgraded: https`)
 - 502: missing credential or upstream unreachable
 - 502 `oauth_not_connected`: OAuth credential approved but not yet connected — tell the user to complete the connection in the dashboard
 - 502 `oauth_refresh_failed`: OAuth token expired and refresh failed — tell the user to reconnect in the dashboard
